@@ -18,7 +18,22 @@
 13. [`ISNULL`](#13-isnull)
 14. [`CAST`](#14-cast)
 15. [`OBJECT_ID`](#15-object_id)
-
+16. [`TWO-PERIODS`](#16-two-periods)
+17. [`RTRIM`](#17-rtrim)
+18. [`LEFT-JOIN`](#18-left-join)
+19. [`RIGHT-JOIN`](#19-right-join)
+20. [`DISTINCT`](#20-distinct)
+21. [`@`](#21-at-sign)
+22. [`#`](#22-prefix)
+23. [`SCROLL`](#23-scroll)
+24. [`WHILE(@@FETCH_STATUS=0)`](#24-whilefetch_status0)
+25. [`UNION ALL`](#25-union-all)
+26. [`EXEC`](#26-exec)
+27. [`PIVOT`](#27-pivot)
+28. [`OVER`](#28-over)
+29. [`WINDOW FUNCTION`](#29-window-function)
+30. [`ROW_NUMBER`](#30-row_number)
+31. [`PARTITION BY`](#31-partition-by)
 ----------------
 
 ## 1. Create
@@ -380,10 +395,259 @@ END
 
 -----------------
 
- ## 16. ..(Two periods)
- - `..`
+## 16. ..(Two periods)
+- `..`
   :   skip the explicit database and schema qualification, meaning `tempdb..#tmpAlarm` points to the same object scope as `#tmpAlarm` created within the current user session.
 
-  ----------------
+----------------
 
-  
+## 17. rtrim 
+- `RTRIM()`
+ : function removes all trailing spaces (whitespaces on the right side) from a character string.
+- `RTRIM ( character_expression )`
+```
+SELECT RTRIM('SQL Server   ') + 'Is Great' AS CleanedString;
+-- Output: "SQL ServerIs Great"
+```
+
+-----------------------
+
+## 18. Left join
+`LEFT JOIN`
+: retruns all rows from the left table and matching rows from the right table.
+```
+SELECT 
+    t1.column1, 
+    t2.column2
+FROM TableA t1
+LEFT JOIN TableB t2 
+    ON t1.common_id = t2.common_id;
+```
+
+------------------------
+
+## 19. Right join
+`RIGHT JOIN`
+: retrun all rows from right table and the matching rows from the left table.
+```
+SELECT columns
+FROM LeftTable
+RIGHT JOIN RightTable 
+    ON LeftTable.JoinColumn = RightTable.JoinColumn;
+```
+
+----------------------------
+
+## 20. Distinct
+`DISTINCT`
+: keyword is used inside a `SELECT` statement tot eliminate duplicate rows from your query results.
+```
+-- Counts how many unique products have been ordered
+SELECT COUNT(DISTINCT ProductID) AS UniqueProductsOrdered
+FROM OrderDetails;
+```
+
+---------------------------
+
+## 21. @(At sign)
+`@`
+: used for variables or table variables stored primarily in memory for short-term use
+```
+DECLARE @exec1 nvarchar(600) = N'Hello World';
+
+-- Table variable
+DECLARE @my_table TABLE (ID int, Name nvarchar(50));
+INSERT INTO @my_table VALUES (1, N'Alice');
+
+SELECT * FROM @my_table;
+```
+
+-----------------------------
+
+## 22. #(Prefix)
+`#`
+: used for temporary tables physically created in the tempdb dtabse for larger data manipulation.
+```
+CREATE TABLE #my_table (ID int, Name nvarchar(50));
+INSERT INTO #my_table VALUES (1, N'Bob');
+
+SELECT * FROM #my_table;
+```
+
+--------------------------------
+
+## 23. Scroll
+`Scroll`
+: allows you to navigate through a result  set in any direction(forward, backward, or jumping to specific posisitons) rather than just processing records sequentially from top to bottom.
+```
+-- 1. Declare variables to hold data
+DECLARE @BusinessEntityID INT, @JobTitle NVARCHAR(50);
+
+-- 2. Declare the SCROLL cursor
+DECLARE Employee_ScrollCursor CURSOR SCROLL FOR 
+SELECT BusinessEntityID, JobTitle 
+FROM HumanResources.Employee;
+
+-- 3. Open the cursor
+OPEN Employee_ScrollCursor;
+
+-- 4. Navigate using different SCROLL options
+-- Jump straight to the last record
+FETCH LAST FROM Employee_ScrollCursor INTO @BusinessEntityID, @JobTitle;
+PRINT 'Last Row: ' + CAST(@BusinessEntityID AS VARCHAR) + ' - ' + @JobTitle;
+
+-- Move backwards to the previous record
+FETCH PRIOR FROM Employee_ScrollCursor INTO @BusinessEntityID, @JobTitle;
+PRINT 'Prior Row: ' + CAST(@BusinessEntityID AS VARCHAR) + ' - ' + @JobTitle;
+
+-- Jump directly to the 5th row in the result set
+FETCH ABSOLUTE 5 FROM Employee_ScrollCursor INTO @BusinessEntityID, @JobTitle;
+PRINT '5th Row: ' + CAST(@BusinessEntityID AS VARCHAR) + ' - ' + @JobTitle;
+
+-- Move 2 rows forward relative to the current position (7th row)
+FETCH RELATIVE 2 FROM Employee_ScrollCursor INTO @BusinessEntityID, @JobTitle;
+PRINT 'Relative +2 Row: ' + CAST(@BusinessEntityID AS VARCHAR) + ' - ' + @JobTitle;
+
+-- Jump back to the very first record
+FETCH FIRST FROM Employee_ScrollCursor INTO @BusinessEntityID, @JobTitle;
+PRINT 'First Row: ' + CAST(@BusinessEntityID AS VARCHAR) + ' - ' + @JobTitle;
+
+-- 5. Clean up resources
+CLOSE Employee_ScrollCursor;
+DEALLOCATE Employee_ScrollCursor;
+```
+
+---------------------------------------
+
+## 24. While(@@FETCH_STATUS=0)
+`WHILE @@FETCH_STATUS = 0` 
+: loop requires careful handing. it only tells you if the very last fetch attempt succeeded or failed.
+```
+OPEN Employee_ScrollCursor;
+
+-- Initial fetch to seed the status
+FETCH FIRST FROM Employee_ScrollCursor INTO @BusinessEntityID, @JobTitle;
+
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    -- Process your data here
+    PRINT CAST(@BusinessEntityID AS VARCHAR) + ' - ' + @JobTitle;
+
+    -- Fetch the next record to keep the loop moving forward
+    FETCH NEXT FROM Employee_ScrollCursor INTO @BusinessEntityID, @JobTitle;
+END;
+
+CLOSE Employee_ScrollCursor;
+```
+
+---------------------------------
+
+## 25. Union all
+`UNION ALL`
+: operator combines the result sets of two or more `SELECT` statements into a single output and retains all duplicate rows. `UNION ALL` simply stacks the datasets vertically, making it significantly faster because the database engine does not need to perform a costly deduplication step.
+```
+SELECT column1, column2 FROM tableA
+UNION ALL
+SELECT column1, column2 FROM tableB;
+```
+
+---------------------------------
+
+## 26. Exec
+`EXEC`
+: a fundamental transact-sql statement used primarily to run stored procedures or execute dynamic sql
+```
+EXEC dbo.GetAllEmployees;
+
+--- Executing Dynamic SQL (Strings)
+DECLARE @SQLQuery NVARCHAR(MAX);
+SET @SQLQuery = 'SELECT * FROM dbo.Employees WHERE Status = ''Active''';
+
+-- Parentheses are required for dynamic SQL strings
+EXEC(@SQLQuery);
+```
+
+-----------------------
+
+## 27. Pivot
+`PIVOT`
+: operator transfomrs rows into columns by affregating a specififed value column and rotating unique values from another column into distinct headers.
+```
+SELECT <non-pivoted columns>, [pivoted_column_1], [pivoted_column_2], ...
+FROM (
+    SELECT <value_column>, <spreading_column>, <non-pivoted_columns>
+    FROM <source_table>
+) AS SourceTable
+PIVOT (
+    <aggregate_function>(<value_column>)
+    FOR <spreading_column> IN ([pivoted_column_1], [pivoted_column_2], ...)
+) AS PivotTable;
+```
+- `aggregate_function`: The math operation (like `SUM`, `COUNT`, `MAX`, `AVG`).
+- `value_column`: The data that will be calculated inside the new columns.
+- `spreading_column`: The row values that you want to turn into column headers.
+
+-------------------------------------------------------
+
+## 28. Over()
+`OVER()`
+: clause is the defining compoent of a window function.
+```
+WINDOW_FUNCTION() OVER (
+    [PARTITION BY column_name]  -- 1. Divides the data into groups
+    [ORDER BY column_name]      -- 2. Sorts the data inside each group
+    [ROWS|RANGE frame_clause]   -- 3. Sets a moving boundary (e.g., last 3 days)
+)
+```
+
+-----------------------------------------------------
+
+## 29. Window Function
+`Window Function`
+:  are divided into four main categories based on what they do
+1. Aggregate Window Functions
+    - Functions: `SUM()`, `AVG()`, `COUNT()`, `MAX()`, `MIN()`
+2. Ranking Window Functions
+    - Functions: `ROW_NUMBER()`, `RANK()`, `DENSE_RANK()`, `NTILE(N)`
+        - `ROW_NUMBER()` :  Assigns a unique, sequential integer (1, 2, 3, 4...).
+        - `RANK()` – Assigns a rank, but skips numbers if there is a tie (1, 2, 2, 4...).
+        - `DENSE_RANK()` – Assigns a rank, but does NOT skip numbers if there is a tie (1, 2, 2, 3...).
+        - `NTILE(N)` – Divides the rows into \(N\) roughly equal groups (e.g., quartiles, percentiles).
+3. Value (Analytics) Window Functions
+    - Functions: `LAG()`, `LEAD()`, `FIRST_VALUE()`, `LAST_VALUE()`
+        - `LAG()` – Grabs a value from a previous row.
+        - `LEAD()` – Grabs a value from a subsequent (next) row.
+        - `FIRST_VALUE()` – Grabs the first value in the window frame.
+        - `LAST_VALUE()` – Grabs the last value in the window frame.
+4. Statistical Window Functions
+    - Functions: `CUME_DIST()`, `PERCENT_RANK()`
+        
+--------------------------------------------------------
+
+## 30. Row_number()
+`ROW_NUMBER()`
+: window function to assign a unique, sequential integer to each row in a result set.
+```
+SELECT 
+    ROW_NUMBER() OVER (ORDER BY column_name DESC) AS RowNum,
+    column1, 
+    column2
+FROM your_table;
+```
+
+---------------------------------------------
+
+## 31. Partition by
+`PARTITION BY`
+: a clause used within window functions(inside the over() cluase) to divide a query's result set into smaller groups or 'partitions'
+- Unlike `GROUP BY`, which collapses your data into a single row per group
+```
+SELECT 
+    column1, 
+    column2,
+    window_function() OVER (PARTITION BY column_to_group_by ORDER BY column_to_sort_by) AS alias_name
+FROM table_name;
+```
+
+-------------------------------------------------
+
